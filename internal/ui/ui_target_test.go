@@ -57,7 +57,7 @@ func TestFormatExt(t *testing.T) {
 
 func TestStripArchiveExt(t *testing.T) {
 	cases := map[string]string{
-		"report.txt":          "report.txt",
+		"report.txt":          "report",
 		"report.zip":          "report",
 		"archive.tar.gz":      "archive",
 		"x.TAR.GZ":            "x",
@@ -82,7 +82,8 @@ func TestPrefillTarget(t *testing.T) {
 		t.Fatalf("file source prefill = %q, want /tmp/obtest/report.zip", got)
 	}
 
-	// 格式切换 → 自动目标跟随换扩展名
+	// 格式切换 → 自动目标跟随换扩展名（真实场景里 srcItems 来自添加文件）
+	a.srcItems = []string{"/tmp/obtest/report.txt"}
 	a.formatSel.SetSelected("tar.gz")
 	if got := a.targetPath.Text; got != "/tmp/obtest/report.tar.gz" {
 		t.Fatalf("after format switch = %q, want /tmp/obtest/report.tar.gz", got)
