@@ -51,3 +51,8 @@ require (
 	golang.org/x/sys v0.20.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+// [samai-swgl] vendor glfw：nsgl_context.m 打了软件渲染器回退补丁（本机无
+// 硬件加速 OpenGL 时去掉 Accelerated 硬性要求重试），无硬件 GL 的机器
+// （2013 款 Mac + OpenCore / 虚拟机）也能建窗，正常机器行为不变。
+replace github.com/go-gl/glfw/v3.3/glfw => ./third_party/glfw
