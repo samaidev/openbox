@@ -1452,7 +1452,9 @@ func formatExt(s string) string {
         return ".zip"
 }
 
-// stripArchiveExt 去掉文件名里的压缩包后缀（.tar.gz 这类双段后缀也处理）。
+// stripArchiveExt 去掉文件名里的压缩包后缀（.tar.gz 这类双段后缀也处理）；
+// 非压缩包文件剥掉普通扩展名（report.txt → report），隐藏文件和只剩
+// 后缀的怪名原样保留。
 func stripArchiveExt(name string) string {
         low := strings.ToLower(name)
         for _, suf := range []string{".tar.gz", ".tgz", ".zip", ".7z", ".tar", ".rar", ".iso"} {
@@ -1460,7 +1462,11 @@ func stripArchiveExt(name string) string {
                         return name[:len(name)-len(suf)]
                 }
         }
-        return name
+        ext := filepath.Ext(name)
+        if ext == "" || ext == name || len(name) <= len(ext) {
+                return name
+        }
+        return name[:len(name)-len(ext)]
 }
 
 // prefillTarget 目标为空时按源自动填默认输出路径：与源同目录、源名去掉
