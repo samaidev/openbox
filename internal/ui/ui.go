@@ -43,6 +43,7 @@ type App struct {
         levelSel    *widget.Select
         pwEntry     *widget.Entry
         targetPath  *widget.Entry
+        targetAuto  bool // 目标路径是自动填的默认值（跟随格式切换）；用户手改后置 false
         volEntry    *widget.Entry
         browseOut   *widget.Button
         compressBtn *widget.Button
@@ -366,6 +367,7 @@ func (a *App) buildCompressTab() {
                         }
                         a.srcItems = append(a.srcItems, p)
                         a.srcList.Refresh()
+                        a.prefillTarget(p)
                 })
         })
 
@@ -376,6 +378,7 @@ func (a *App) buildCompressTab() {
                         }
                         a.srcItems = append(a.srcItems, p)
                         a.srcList.Refresh()
+                        a.prefillTarget(p)
                 })
         })
 
@@ -397,7 +400,13 @@ func (a *App) buildCompressTab() {
 
         a.formatSel = widget.NewSelect(
                 []string{"zip", "tar", "tar.gz", "7z"},
-                func(s string) {},
+                func(s string) {
+                        // 自动填的默认目标跟随格式换扩展名；用户手改过则不动。
+                        if a.targetAuto && len(a.srcItems) > 0 {
+                                a.targetPath.SetText(a.defaultTargetFor(a.srcItems[0]))
+                                a.targetAuto = true // SetText 会触发 OnChanged 清标记，这里恢复
+                        }
+                },
         )
         a.formatSel.SetSelected("zip")
 
@@ -415,6 +424,9 @@ func (a *App) buildCompressTab() {
 
         a.targetPath = widget.NewEntry()
         a.targetPath.SetPlaceHolder(i18n.T(i18n.TargetLabel))
+        a.targetPath.OnChanged = func(string) {
+                a.targetAuto = false // 用户手动改目标后不再自动跟随
+        }
 
         a.browseOut = widget.NewButton(i18n.T(i18n.BrowseDir), func() {
                 a.nativeFolderPicker(func(p string) {
@@ -1427,10 +1439,62 @@ func (a *App) showAboutDialog() {
         d.Show()
 }
 
+// formatExt 当前所选压缩格式的扩展名（未知回落 .zip）。
+func formatExt(s string) string {
+        switch s {
+        case "tar":
+                return ".tar"
+        case "tar.gz":
+                return ".tar.gz"
+        case "7z":
+                return ".7z"
+        }
+        return ".zip"
+}
+
+// stripArchiveExt 去掉文件名里的压缩包后缀（.tar.gz 这类双段后缀也处理）。
+func stripArchiveExt(name string) string {
+        low := strings.ToLower(name)
+        for _, suf := range []string{".tar.gz", ".tgz", ".zip", ".7z", ".tar", ".rar", ".iso"} {
+                if strings.HasSuffix(low, suf) && len(name) > len(suf) {
+                        return name[:len(name)-len(suf)]
+                }
+        }
+        return name
+}
+
+// prefillTarget 目标为空时按源自动填默认输出路径：与源同目录、源名去掉
+// 压缩包后缀加当前格式扩展名（如 /dir/report.txt → /dir/report.zip）。
+// 用户已手填目标或正在推导不出路径时不覆盖。之后 targetAuto=true，
+// 格式切换会同步换扩展名；用户手动编辑目标即失效。
+func (a *App) prefillTarget(first string) {
+        if a.targetPath == nil || a.targetPath.Text != "" {
+                return
+        }
+        t := a.defaultTargetFor(first)
+        if t == "" {
+                return
+        }
+        a.targetPath.SetText(t)
+        a.targetAuto = true
+}
+
+// defaultTargetFor 由第一个源推导默认输出路径。
+func (a *App) defaultTargetFor(first string) string {
+        if first == "" {
+                return ""
+        }
+        return filepath.Join(filepath.Dir(first), stripArchiveExt(filepath.Base(first))+formatExt(a.formatSel.Selected))
+}
+
 func (a *App) doCompress() {
         if len(a.srcItems) == 0 {
                 dialog.ShowError(fmt.Errorf("%s", i18n.T(i18n.ErrNoSource)), a.win)
                 return
+        }
+        if a.targetPath.Text == "" && len(a.srcItems) > 0 {
+                // 压缩前目标仍为空：按第一个源自动补默认输出路径，不再直接报错。
+                a.prefillTarget(a.srcItems[0])
         }
         if a.targetPath.Text == "" {
                 dialog.ShowError(fmt.Errorf("%s", i18n.T(i18n.ErrNoTarget)), a.win)

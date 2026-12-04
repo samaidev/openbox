@@ -174,7 +174,7 @@ var table = map[key][2]string{
         SelectArchive:        {"Select an archive", "选择一个压缩包"},
         ConfirmOverwrite:     {"File exists. Overwrite?", "文件已存在，是否覆盖？"},
         ErrNoSource:          {"No source specified.", "未选择源文件。"},
-        ErrNoTarget:          {"No target specified.", "未选择目标位置。"},
+        ErrNoTarget:          {"No target path. Type an output file in the Target field (e.g. archive.zip) or use Browse — a default is filled automatically when you add files.", "未填写目标路径：请在“目标”框输入输出文件名（如 archive.zip），或点“浏览目录”选择保存位置；添加文件后会自动填入默认路径。"},
         ErrUnsupportedFormat: {"Unsupported format.", "不支持的格式。"},
         ErrCompressFailed:    {"Compression failed: ", "压缩失败："},
         ErrExtractFailed:     {"Extraction failed: ", "解压失败："},
