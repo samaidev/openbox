@@ -44,6 +44,7 @@ func newHarness(t *testing.T) *App {
 	a.targetPath = widget.NewEntry()
 	a.targetPath.OnChanged = func(string) { a.targetAuto = false }
 	a.backgroundBtn = widget.NewButton("bg", nil)
+	a.srcList = widget.NewList(func() int { return 0 }, nil, nil)
 	a.openAfter = widget.NewCheck("", nil)
 	a.cancelBtn = widget.NewButton("cancel", nil)
 	a.contentSelIdx = -1
