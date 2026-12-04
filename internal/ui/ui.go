@@ -454,10 +454,11 @@ func (a *App) compressPanel() fyne.CanvasObject {
                 a.tgtLbl, container.NewBorder(nil, nil, nil, a.browseOut, a.targetPath),
         )
         actions := container.NewHBox(a.addFile, a.addFolder, a.removeSel, a.clearAll)
-        // 源文件列表放 center 槽吃满剩余空间（放 top 槽只给最小高度，
-        // 一行就满了——只看得到 1 个文件）；顶部留操作按钮行。
-        return container.NewBorder(nil, container.NewVBox(form, a.compressBtn), nil, nil,
-                container.NewMax(a.srcList), actions)
+        // 源文件列表必须放 center 槽吃满剩余空间：放 top 槽只给最小高度
+        // （约 1 行，只看得到 1 个文件）。注意 actions 要走 Border 的 top
+        // 参数（第 1 参）——若作为第 6 个对象传入会被 Stack 叠在列表上面。
+        return container.NewBorder(actions, container.NewVBox(form, a.compressBtn), nil, nil,
+                container.NewMax(a.srcList))
 }
 
 // ---------- Extract tab ----------

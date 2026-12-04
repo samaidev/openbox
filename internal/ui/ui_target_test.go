@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -144,4 +145,32 @@ func TestDoCompressAutoTarget(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatalf("zip %s was not created within 10s; log=%s", want, a.logView.Text)
+}
+
+// TestCompressListFillsWindow 布局回归：压缩页源文件列表必须吃满窗口
+// 剩余高度（≥3 行），不能缩回 top 槽的一行高。
+func TestCompressListFillsWindow(t *testing.T) {
+	test.NewApp()
+	a := newHarness(t)
+	// 补齐 compressPanel 依赖的标签与按钮
+	a.fmtLbl = widget.NewLabel("")
+	a.lvlLbl = widget.NewLabel("")
+	a.pwLbl = widget.NewLabel("")
+	a.volLbl = widget.NewLabel("")
+	a.tgtLbl = widget.NewLabel("")
+	a.browseOut = widget.NewButton("browse", nil)
+	a.removeSel = widget.NewButton("rm", nil)
+	a.clearAll = widget.NewButton("clear", nil)
+	a.addFile = widget.NewButton("add", nil)
+	a.addFolder = widget.NewButton("addDir", nil)
+
+	panel := a.compressPanel()
+	w := test.NewWindow(panel)
+	w.Resize(fyne.NewSize(920, 640))
+
+	// 3 行列表（行高≈36+padding）至少 120px；正常应为 300px+
+	h := a.srcList.Size().Height
+	if h < 120 {
+		t.Fatalf("srcList height = %.0fpx (< 120px), panel must give the list the remaining space", h)
+	}
 }
