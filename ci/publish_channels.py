@@ -243,7 +243,10 @@ def main() -> int:
 
     # catalog.json 本身也推到本产品的 MS/HF 仓，保证任一渠道可引导
     if os.environ.get("HF_TOKEN"):
-        upload_hf(catalog_path, "catalog.json", hf_repo)
+        try:
+            upload_hf(catalog_path, "catalog.json", hf_repo)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[publish] HF catalog upload failed, skip: {exc}")
     if os.environ.get("MS_TOKEN"):
         try:
             upload_ms(catalog_path, "catalog.json", ms_repo)
@@ -256,14 +259,21 @@ def main() -> int:
         push_catalog_to_github(catalog_path, catalog_repo)
 
     # 固定基础设施仓（catalog 三渠道副本）：HF=tchbcn / MS=luoyunlan168
+    # 共享副本无写权限等只告警——GitHub 主 catalog 已回写，不要让作业红掉
     infra_hf = cat0["channels"]["hf"].get("catalog_repo")
     infra_ms = cat0["channels"]["ms"].get("catalog_repo")
     if not args.skip_catalog_push and os.environ.get("HF_TOKEN") and infra_hf:
-        upload_hf(catalog_path, "catalog.json", infra_hf)
-        print(f"[publish] catalog -> HF {infra_hf}")
+        try:
+            upload_hf(catalog_path, "catalog.json", infra_hf)
+            print(f"[publish] catalog -> HF {infra_hf}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[publish] infra HF catalog upload failed, skip: {exc}")
     if not args.skip_catalog_push and os.environ.get("MS_TOKEN") and infra_ms:
-        upload_ms(catalog_path, "catalog.json", infra_ms)
-        print(f"[publish] catalog -> MS {infra_ms}")
+        try:
+            upload_ms(catalog_path, "catalog.json", infra_ms)
+            print(f"[publish] catalog -> MS {infra_ms}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[publish] infra MS catalog upload failed, skip: {exc}")
 
     print("[publish] done")
     return 0

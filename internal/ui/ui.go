@@ -454,12 +454,10 @@ func (a *App) compressPanel() fyne.CanvasObject {
                 a.tgtLbl, container.NewBorder(nil, nil, nil, a.browseOut, a.targetPath),
         )
         actions := container.NewHBox(a.addFile, a.addFolder, a.removeSel, a.clearAll)
+        // 源文件列表放 center 槽吃满剩余空间（放 top 槽只给最小高度，
+        // 一行就满了——只看得到 1 个文件）；顶部留操作按钮行。
         return container.NewBorder(nil, container.NewVBox(form, a.compressBtn), nil, nil,
-                container.NewVBox(
-                        actions,
-                        container.NewMax(a.srcList),
-                ),
-        )
+                container.NewMax(a.srcList), actions)
 }
 
 // ---------- Extract tab ----------
