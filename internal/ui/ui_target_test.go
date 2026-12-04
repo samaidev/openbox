@@ -37,6 +37,7 @@ func newHarness(t *testing.T) *App {
 	a.targetPath = widget.NewEntry()
 	a.targetPath.OnChanged = func(string) { a.targetAuto = false }
 	a.backgroundBtn = widget.NewButton("bg", nil)
+	a.openAfter = widget.NewCheck("", nil)
 	a.cancelBtn = widget.NewButton("cancel", nil)
 	a.contentSelIdx = -1
 	a.win = test.NewWindow(widget.NewLabel("harness"))
