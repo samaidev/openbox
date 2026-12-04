@@ -230,8 +230,11 @@ def main() -> int:
             hf_url = upload_hf(f, rel, hf_repo)
             print(f"[publish] HF ok: {hf_url}")
         if os.environ.get("MS_TOKEN"):
-            ms_url = upload_ms(f, rel, ms_repo)
-            print(f"[publish] MS ok: {ms_url}")
+            try:
+                ms_url = upload_ms(f, rel, ms_repo)
+                print(f"[publish] MS ok: {ms_url}")
+            except Exception as exc:  # noqa: BLE001  MS token 失效等——跳过该路由，不阻塞发布
+                print(f"[publish] MS failed, skip route: {exc}")
         plat = detect_platform(f.name, args.platform)
         if plat:
             update_catalog(catalog_path, args.product, args.version,
@@ -242,7 +245,10 @@ def main() -> int:
     if os.environ.get("HF_TOKEN"):
         upload_hf(catalog_path, "catalog.json", hf_repo)
     if os.environ.get("MS_TOKEN"):
-        upload_ms(catalog_path, "catalog.json", ms_repo)
+        try:
+            upload_ms(catalog_path, "catalog.json", ms_repo)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[publish] MS catalog upload failed, skip: {exc}")
 
     # 回写统一 catalog 仓（GitHub Contents API）
     catalog_repo = cat0["channels"]["github"]["catalog_repo"]
