@@ -85,8 +85,11 @@ def upload_ms(file_path: Path, path_in_repo: str, repo: str) -> str:
 # ---------------------------------------------------------------- catalog
 
 def detect_platform(name: str, default: str) -> str | None:
-    """从产物文件名识别平台（三平台产物混在同一 dist 时用）。"""
-    low = name.lower()
+    """从产物文件名识别平台（三平台产物混在同一 dist 时用）。
+    连字符/下划线归一化：openbox-macos-amd64 与 openbox_macos_amd64 都认
+    （v0.4.7 实测：连字符名全部漏判落到默认 win，mac/linux 产物被塞进
+    win.extras 污染 catalog）。"""
+    low = name.lower().replace("-", "_")
     if low.endswith(".apk"):
         return "android"
     if low.endswith(".pkg") or "_macos" in low or "_mac" in low:
@@ -203,7 +206,13 @@ def main() -> int:
     v = args.version.lstrip("v")
     pattern = args.glob or f"{args.product}_{v}*"
     low_prefix = pattern.replace("*", "").lower()
-    targets = sorted(p for p in dist.iterdir() if p.name.lower().startswith(low_prefix))
+    # 只收集普通文件：repackage 会把 tar.gz/zip 留在产物目录旁的同名
+    # 源目录（openbox-macos-amd64/ 等）一并留在 assets/ 里，宽 glob
+    # （--glob "openbox"）会把目录也匹配进来，HF/MS 的 upload_file 只收
+    # 文件（v0.4.7 实测：assets/openbox-linux-amd64 目录 → ValueError
+    # "not a file on the local file system"，catalog 一步没跑就挂了）。
+    targets = sorted(p for p in dist.iterdir()
+                     if p.name.lower().startswith(low_prefix) and p.is_file())
     if not targets:
         print(f"[publish] no artifacts matching {pattern} in {dist}")
         return 1
