@@ -360,21 +360,23 @@ func (a *App) buildCompressTab() {
         }
 
         a.addFile = widget.NewButton(i18n.T(i18n.AddFiles), func() {
-                p := a.nativeFilePicker()
-                if p == "" {
-                        return
-                }
-                a.srcItems = append(a.srcItems, p)
-                a.srcList.Refresh()
+                a.nativeFilePicker(func(p string) {
+                        if p == "" {
+                                return
+                        }
+                        a.srcItems = append(a.srcItems, p)
+                        a.srcList.Refresh()
+                })
         })
 
         a.addFolder = widget.NewButton(i18n.T(i18n.AddFolder), func() {
-                p := a.nativeFolderPicker()
-                if p == "" {
-                        return
-                }
-                a.srcItems = append(a.srcItems, p)
-                a.srcList.Refresh()
+                a.nativeFolderPicker(func(p string) {
+                        if p == "" {
+                                return
+                        }
+                        a.srcItems = append(a.srcItems, p)
+                        a.srcList.Refresh()
+                })
         })
 
         a.removeSel = widget.NewButton(i18n.T(i18n.RemoveSelected), func() {
@@ -415,11 +417,12 @@ func (a *App) buildCompressTab() {
         a.targetPath.SetPlaceHolder(i18n.T(i18n.TargetLabel))
 
         a.browseOut = widget.NewButton(i18n.T(i18n.BrowseDir), func() {
-                p := a.nativeFolderPicker()
-                if p == "" {
-                        return
-                }
-                a.targetPath.SetText(p)
+                a.nativeFolderPicker(func(p string) {
+                        if p == "" {
+                                return
+                        }
+                        a.targetPath.SetText(p)
+                })
         })
 
         a.compressBtn = widget.NewButtonWithIcon(i18n.T(i18n.Compress), theme.ConfirmIcon(), a.doCompress)
@@ -486,21 +489,23 @@ func (a *App) buildExtractTab() {
                 a.refreshContentList(s)
         }
         a.exBrowse = widget.NewButton(i18n.T(i18n.Browse), func() {
-                p := a.nativeFilePicker()
-                if p == "" {
-                        return
-                }
-                a.exSrc.SetText(p)
+                a.nativeFilePicker(func(p string) {
+                        if p == "" {
+                                return
+                        }
+                        a.exSrc.SetText(p)
+                })
         })
 
         a.exDest = widget.NewEntry()
         a.exDest.SetPlaceHolder(i18n.T(i18n.TargetLabel))
         a.exDestBrw = widget.NewButton(i18n.T(i18n.BrowseDir), func() {
-                p := a.nativeFolderPicker()
-                if p == "" {
-                        return
-                }
-                a.exDest.SetText(p)
+                a.nativeFolderPicker(func(p string) {
+                        if p == "" {
+                                return
+                        }
+                        a.exDest.SetText(p)
+                })
         })
 
         a.exPw = widget.NewPasswordEntry()
@@ -885,56 +890,56 @@ func (a *App) fileDialogStartDir() fyne.ListableURI {
         return lu
 }
 
-// nativeFilePicker launches the Windows native file open dialog via
-// PowerShell and returns the selected file path, or "" if cancelled.
-// This replaces Fyne's built-in file dialog which crashes on Windows
-// when scrolling/navigating folders (known bug #4260).
-func (a *App) nativeFilePicker() string {
-        if runtime.GOOS != "windows" {
-                // Fallback: use Fyne dialog on non-Windows.
-                ch := make(chan string, 1)
-                dialog.ShowFileOpen(func(reader fyne.URIReadCloser, err error) {
-                        if err != nil || reader == nil {
-                                ch <- ""
-                                return
-                        }
-                        p := reader.URI().Path()
-                        reader.Close()
-                        ch <- p
-                }, a.win)
-                return <-ch
-        }
-        // Windows: use PowerShell + System.Windows.Forms.OpenFileDialog.
-        startDir := ""
-        if a.exSrc != nil && a.exSrc.Text != "" {
-                startDir = filepath.Dir(a.exSrc.Text)
-        } else if home, err := os.UserHomeDir(); err == nil {
-                startDir = home
-        }
-        return runPowerShellFilePicker(startDir, false)
+// nativeFilePicker 打开文件选择，选好后回调 cb(path)，取消回调 cb("")。
+// 非 Windows 用 Fyne 内置对话框：必须回调式、绝不能在回调里同步等待——
+// 按钮 OnTapped 跑在 Fyne 事件处理 goroutine 里，旧实现 dialog 后
+// return <-ch 同步阻塞事件队列，弹窗虽然能渲染（渲染在另一线程），
+// 但所有输入事件都停止分发，弹窗里的按钮一个都点不动（Mac 实测）。
+// Windows 走 PowerShell 原生对话框（Fyne 文件对话框在 Windows 上有
+// 已知崩溃 bug #4260），exec 同步返回、不依赖 Fyne 事件循环。
+func (a *App) nativeFilePicker(cb func(string)) {
+	if runtime.GOOS != "windows" {
+		dialog.ShowFileOpen(func(reader fyne.URIReadCloser, err error) {
+			if err != nil || reader == nil {
+				cb("")
+				return
+			}
+			p := reader.URI().Path()
+			reader.Close()
+			cb(p)
+		}, a.win)
+		return
+	}
+	startDir := ""
+	if a.exSrc != nil && a.exSrc.Text != "" {
+		startDir = filepath.Dir(a.exSrc.Text)
+	} else if home, err := os.UserHomeDir(); err == nil {
+		startDir = home
+	}
+	cb(runPowerShellFilePicker(startDir, false))
 }
 
-// nativeFolderPicker launches the Windows native folder browser dialog
-// via PowerShell and returns the selected folder path, or "" if cancelled.
-func (a *App) nativeFolderPicker() string {
-        if runtime.GOOS != "windows" {
-                ch := make(chan string, 1)
-                dialog.ShowFolderOpen(func(u fyne.ListableURI, err error) {
-                        if err != nil || u == nil {
-                                ch <- ""
-                                return
-                        }
-                        ch <- u.Path()
-                }, a.win)
-                return <-ch
-        }
-        startDir := ""
-        if a.exSrc != nil && a.exSrc.Text != "" {
-                startDir = filepath.Dir(a.exSrc.Text)
-        } else if home, err := os.UserHomeDir(); err == nil {
-                startDir = home
-        }
-        return runPowerShellFilePicker(startDir, true)
+// nativeFolderPicker 打开文件夹选择，选好后回调 cb(path)，取消回调
+// cb("")。机制与 nativeFilePicker 相同：非 Windows 走 Fyne 回调式（旧实现
+// 同步 <-ch 阻塞事件队列，弹窗按钮点不动），Windows 走 PowerShell。
+func (a *App) nativeFolderPicker(cb func(string)) {
+	if runtime.GOOS != "windows" {
+		dialog.ShowFolderOpen(func(u fyne.ListableURI, err error) {
+			if err != nil || u == nil {
+				cb("")
+				return
+			}
+			cb(u.Path())
+		}, a.win)
+		return
+	}
+	startDir := ""
+	if a.exSrc != nil && a.exSrc.Text != "" {
+		startDir = filepath.Dir(a.exSrc.Text)
+	} else if home, err := os.UserHomeDir(); err == nil {
+		startDir = home
+	}
+	cb(runPowerShellFilePicker(startDir, true))
 }
 
 // runPowerShellFilePicker runs a PowerShell script that shows the native
@@ -1820,11 +1825,12 @@ func (a *App) doAdd() {
                 dialog.ShowError(fmt.Errorf("%s", i18n.T(i18n.ErrAddNotSupported)), a.win)
                 return
         }
-        p := a.nativeFilePicker()
-        if p == "" {
-                return
-        }
-        a.runAdd([]string{p})
+        a.nativeFilePicker(func(p string) {
+                if p == "" {
+                        return
+                }
+                a.runAdd([]string{p})
+        })
 }
 
 // runAdd appends the given sources to the current archive in a goroutine.
