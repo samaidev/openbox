@@ -28,7 +28,13 @@ func newHarness(t *testing.T) *App {
 	a.statusLbl = widget.NewLabel("")
 	a.progress = widget.NewProgressBar()
 	a.logView = widget.NewMultiLineEntry()
-	a.formatSel = widget.NewSelect([]string{"zip", "tar", "tar.gz", "7z"}, nil)
+	a.formatSel = widget.NewSelect([]string{"zip", "tar", "tar.gz", "7z"}, func(s string) {
+		// 与 buildCompressTab 相同的跟随逻辑：自动填过的目标随格式换扩展名
+		if a.targetAuto && len(a.srcItems) > 0 {
+			a.targetPath.SetText(a.defaultTargetFor(a.srcItems[0]))
+			a.targetAuto = true
+		}
+	})
 	a.formatSel.SetSelected("zip")
 	a.levelSel = widget.NewSelect([]string{i18n.T(i18n.LevelNormal)}, nil)
 	a.levelSel.SetSelected(i18n.T(i18n.LevelNormal))
