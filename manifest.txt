@@ -1,4 +1,4 @@
-v0.4.12-windows-amd64-setup
+v0.4.12
 OpenBox-0.4.12-windows-amd64-setup.exe
 16113021
 5219f5c65a6b4218624d6d4769ab91eee518a76ec5607d988a1841bf79dda9bd
