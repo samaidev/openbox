@@ -74,7 +74,9 @@ jobs:
             echo "manifest unchanged, skip commit"
           else
             git commit -m "chore: sync manifest to ${{ steps.rel.outputs.fname }}"
-            git push
+            # release 事件 checkout 的是 tag（detached HEAD）：裸 `git push`
+            # 退出码 128（"not currently on a branch"），manifest 永远推不上去。
+            git push origin HEAD:${{ github.event.repository.default_branch }}
           fi
 
       - name: Sync to HuggingFace (mojoz/openbox_r, latest-only)
