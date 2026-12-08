@@ -19,8 +19,8 @@
 ; ----------------------------------------------------------------------------
 
 #define MyAppName        "OpenBox"
-#define MyAppPublisher   "samaidev"
-#define MyAppURL         "https://github.com/samaidev/openbox"
+#define MyAppPublisher   "samai.cc"
+#define MyAppURL         "https://samai.cc"
 #define MyAppExeName     "openbox.exe"
 ; Version can be overridden from command line:  iscc /DMyAppVersion=0.4.3 /DMyAppVersionFull=0.4.3.0 ...
 ; This lets release.yml pass the tag version so the installer filename matches the release tag.
