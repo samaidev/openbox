@@ -29,16 +29,13 @@ import (
         "strconv"
         "strings"
 
-        "fyne.io/fyne/v2/app"
-
         "github.com/samaidev/openbox/internal/archiver"
-        "github.com/samaidev/openbox/internal/assets"
         "github.com/samaidev/openbox/internal/i18n"
         "github.com/samaidev/openbox/internal/ui"
 )
 
 // Version is set at build time via -ldflags "-X main.Version=...".
-var Version = "0.4.12"
+var Version = "0.4.6"
 
 func main() {
         var (
@@ -107,11 +104,7 @@ func main() {
         }
         _ = extract
 
-        a := app.NewWithID("io.github.samaidev.openbox")
-        a.SetIcon(assets.AppIcon())
-
-        w := ui.NewWithState(a, initial)
-        w.ShowAndRun()
+        runGUI(initial, args, level, vol)
 }
 
 // runCLI executes the non-interactive compress/extract command.
