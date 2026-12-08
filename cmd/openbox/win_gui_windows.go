@@ -45,6 +45,11 @@ func runGUI(initial *ui.InitialState, args []string, level int, vol string) {
 			os.Exit(runWindowsGUIDialogs(args, level, vol))
 		}
 	}()
+	// [fix 0.4.16] 随包 Mesa opengl32.dll 的 WGL 默认走 d3d12 gallium 后端，
+	// DXIL 编译器不可用/过旧的机器上 nir_to_dxil 失败，窗口出来但画布全白
+	// （0.4.15 的症状）。强制 llvmpipe 纯 CPU 光栅化——压缩工具的 UI 负载
+	// 完全够用，且不依赖任何 GPU/D3D12 组件。
+	os.Setenv("GALLIUM_DRIVER", "llvmpipe")
 	a := fyneapp.NewWithID("io.github.samaidev.openbox")
 	a.SetIcon(assets.AppIcon())
 	w := ui.NewWithState(a, initial)
