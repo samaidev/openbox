@@ -3,6 +3,8 @@
 ; Builds the Windows installer with:
 ;   * 64-bit install to {autopf}\OpenBox
 ;   * Start Menu + Desktop shortcuts (Desktop optional via component)
+;   * Mesa llvmpipe opengl32.dll + libgallium_wgl.dll next to openbox.exe
+;     (software GL for machines with no OpenGL ICD — the Fyne window needs it)
 ;   * File type associations for .zip / .rar / .7z / .tar / .tgz / .tar.gz / .iso
 ;   * Right-click "Compress with OpenBox" on files and folders
 ;   * Right-click "Extract with OpenBox" on the supported archive types
@@ -97,8 +99,12 @@ chinesesimplified.ProgIDDesc=OpenBox 压缩包
 ; Paths in [Files] are relative to the .iss file location (build/windows/),
 ; so ..\..\ resolves to the repo root.
 Source: "..\..\dist\openbox-windows-amd64\openbox.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\dist\openbox-windows-amd64\opengl32.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\dist\openbox-windows-amd64\libgallium_wgl.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+; Mesa license attribution (Mesa is MIT; keep the notice next to the dlls).
+Source: "..\..\build\windows\mesa-license.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

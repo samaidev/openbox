@@ -114,6 +114,24 @@ jobs:
             ./cmd/openbox
           cp LICENSE README.md "dist/openbox-${{ matrix.asset_suffix }}/"
 
+      - name: Download Mesa llvmpipe opengl32.dll (Windows only)
+        if: matrix.goos == 'windows'
+        shell: bash
+        run: |
+          # Mesa llvmpipe software OpenGL: machines without an OpenGL ICD
+          # (virtual GPUs / RDP servers) can still create the Fyne window.
+          # pal1000/mesa-dist-win release-msvc.7z ships x64/x86 dll pairs.
+          curl -fsSL -o mesa.7z \
+            "https://github.com/pal1000/mesa-dist-win/releases/download/26.2.8/mesa3d-26.2.8-release-msvc.7z"
+          7z e -y mesa.7z "x64/opengl32.dll" "x64/libgallium_wgl.dll" -odist/openbox-windows-amd64
+          # attribution for the bundled Mesa dlls (MIT)
+          cat > build/windows/mesa-license.txt <<'EOT'
+          Mesa 3D (llvmpipe) runtime dlls, MIT License.
+          From https://github.com/pal1000/mesa-dist-win (release-msvc build).
+          Copyright (c) 1999-2026 The Mesa project authors.
+          EOT
+          ls -l dist/openbox-windows-amd64/
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:

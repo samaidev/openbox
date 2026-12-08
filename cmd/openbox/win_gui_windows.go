@@ -1,18 +1,23 @@
 //go:build windows
 // +build windows
 
-// win_gui_windows.go — Windows GUI 模式：完全不依赖 Fyne/OpenGL。
+// win_gui_windows.go — Windows GUI 模式：优先 Fyne 真界面（与 mac/Linux 完全一致的
+// OpenBox 主窗口），失败时兜底回退到原生对话框流程。
 //
 // 背景：0.4.12 及之前 Windows 版用 Fyne(glfw) 渲染主窗口，在没有 OpenGL ICD 的
 // 机器（虚拟 GPU / Server / 远程会话）上启动即崩：
 //   Fyne error: window creation error Cause:APIUnavailable: WGL: The driver
 //   does not appear to support OpenGL
-// 按 2026-12-08 的产品决策，Windows 版不再用 Fyne：GUI 模式改为
-// 「系统文件管理器 + 原生对话框」驱动的轻量流程（PowerShell WinForms）：
-//   1. 启动时弹原生 OpenFileDialog 选压缩包（或从右键菜单/拖拽传入）；
-//   2. 询问动作：解压到当前目录 / 解压到指定目录 / 压缩新包 / 仅浏览内容；
-//   3. 后台执行（无黑窗），完成后用资源管理器打开结果目录并弹托盘气泡。
-// CLI（-cli）与 mac/Linux 的 Fyne UI 保持不变。
+// 0.4.13/0.4.14 曾因此把 Windows 版整个改成「原生对话框」流程——但用户要的是
+// 真正的操作界面，弹对话框不是产品。0.4.15 起的正确方案：
+//   1. 安装包随 exe 带 Mesa llvmpipe 软渲染 opengl32.dll + libgallium_wgl.dll
+//      （见 build/windows/openbox.iss 与 release.yml）。glfw 加载 opengl32.dll
+//      按 DLL 搜索序会优先命中 exe 同目录的这一份，WGL 走 llvmpipe 软渲染，
+//      无 GPU 驱动的机器也能跑 Fyne；
+//   2. 真机万一仍失败（比如 dll 被杀软删了），runGUI 的 recover 捕获 panic
+//      落回 runWindowsGUIDialogs（PowerShell WinForms 对话框流程），
+//      保证永远「能用」，而不是裸崩。
+// CLI（-cli）不变；mac/Linux 的 Fyne UI 不变。
 package main
 
 import (
@@ -26,20 +31,30 @@ import (
 	"github.com/samaidev/openbox/internal/archiver"
 	"github.com/samaidev/openbox/internal/i18n"
 	"github.com/samaidev/openbox/internal/ui"
+
+	"github.com/samaidev/openbox/internal/assets"
+	fyneapp "fyne.io/fyne/v2/app"
 )
 
-// runGUI (Windows): native dialog flow; discards the Fyne initial state.
-// args/level/vol mirror the CLI flags (files may be pre-filled by the
-// shell context-menu integration: openbox -c <files> / openbox <archive>).
+// runGUI (Windows): Fyne 主界面；窗口创建 panic 时兜底回对话框流程。
+// args/level/vol 与 CLI 同义（右键菜单 openbox -c <files> / 双击压缩包传入）。
 func runGUI(initial *ui.InitialState, args []string, level int, vol string) {
-	_ = initial
-	os.Exit(runWindowsGUI(args, level, vol))
+	defer func() {
+		if r := recover(); r != nil {
+			// Fyne/glfw 窗口创建失败（WGL unavailable 等）——退回对话框流程。
+			os.Exit(runWindowsGUIDialogs(args, level, vol))
+		}
+	}()
+	a := fyneapp.NewWithID("io.github.samaidev.openbox")
+	a.SetIcon(assets.AppIcon())
+	w := ui.NewWithState(a, initial)
+	w.ShowAndRun()
 }
 
-// runWindowsGUI is the Windows entry for GUI mode. args are the positional
-// CLI args (archive path or files to compress, may be empty).
-// It returns the process exit code.
-func runWindowsGUI(args []string, level int, vol string) int {
+// runWindowsGUIDialogs is the fallback GUI entry (0.4.13/0.4.14 行为).
+// args are the positional CLI args (archive path or files to compress, may be
+// empty). It returns the process exit code.
+func runWindowsGUIDialogs(args []string, level int, vol string) int {
 	_ = os.Stdout // keep fmt imported for future logging
 
 	if len(args) == 0 {
