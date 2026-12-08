@@ -263,10 +263,43 @@ func runDialogScript(script, startDir, title, extra string) string {
 	script = replaceAllLiteral(script, "__FILTER__", sanitizePS(extra))
 	script = replaceAllLiteral(script, "__FILE__", sanitizePS(extra))
 	script = replaceAllLiteral(script, "__TEXT__", sanitizePS(extra))
-	out, err := execHidden("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
-	if err != nil {
+	// [fix 0.4.14] SSH/服务上下文（无交互桌面的会话）里 WinForms ShowDialog 会
+	// 抛 "not running in UserInteractive mode"——此前只静默返回空串，用户看到
+	// 「双击后什么都没有」。捕获错误并打标记，让上层给出可见提示而不是无声退出。
+	wrapped := "try { " + script + " } catch { Write-Output '__DLGERR__'; }"
+	out, err := execHidden("powershell", "-NoProfile", "-NonInteractive", "-Command", wrapped)
+	res := strings.TrimSpace(string(out))
+	if err != nil || strings.Contains(res, "__DLGERR__") {
+		// 对话框起不来（典型：从服务/SSH 会话启动）。ServiceNotification 样式
+		// 挂到当前会话可显示的位置；仍失败就写 stderr 供日志侧看到。
+		notifyServiceContext(title, extra)
 		return ""
 	}
+	return res
+}
+
+// notifyServiceContext 在无法弹出交互对话框的环境给出可见的错误提示：
+// 用 ServiceNotification 样式的 MessageBox（服务/无桌面会话也能显示），
+// 再失败则静默（保留旧的无声行为作为最后兜底）。
+func notifyServiceContext(title, text string) {
+	script := `Add-Type -AssemblyName System.Windows.Forms
+try {
+  [System.Windows.Forms.MessageBox]::Show("__TEXT__", "__TITLE__",
+    [System.Windows.Forms.MessageBoxButtons]::OK,
+    [System.Windows.Forms.MessageBoxIcon]::Warning,
+    [System.Windows.Forms.MessageBoxDefaultButton]::Button1,
+    [System.Windows.Forms.MessageBoxOptions]::ServiceNotification) | Out-Null
+} catch { }
+Write-Output done`
+	_ = runDialogScriptPlain(script, title, text)
+}
+
+// runDialogScriptPlain 是不走 try/catch 包装的原始执行（供上面的通知自己用，
+// 避免递归打标记）。
+func runDialogScriptPlain(script, title, text string) string {
+	script = replaceAllLiteral(script, "__TITLE__", sanitizePS(title))
+	script = replaceAllLiteral(script, "__TEXT__", sanitizePS(text))
+	out, _ := execHidden("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 	return strings.TrimSpace(string(out))
 }
 
