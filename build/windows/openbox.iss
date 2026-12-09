@@ -45,7 +45,8 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
 AppCopyright=Copyright (c) 2026 {#MyAppPublisher} (MIT)
-LicenseFile=..\..\LICENSE
+; 不再贴 LICENSE 让用户勾"我接受协议"：MIT 的许可全文随安装包附带在
+; {app}\LICENSE（见 [Files]），安装器直接进目录选择页。
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
